@@ -1,0 +1,64 @@
+{
+    "guid": "d4c17e5a-0f4b-4c7d-8e2f-3a1b5c6d9e8f",
+    "name": "Enhanced Search",
+    "description": "Advanced search functionality with intelligent grouping, title matching, and metadata organization for improved content discovery",
+    "overview": "Provides enhanced search capabilities including intelligent grouping by title similarity, metadata-based organization, and customizable search result presentation. Features include title matching algorithms, genre/year grouping, and representative item display.",
+    "owner": "Jellyfin Web Community",
+    "category": "Search & Discovery",
+    "imageUrl": "https://raw.githubusercontent.com/jellyfin/jellyfin-web/master/src/assets/img/icon-transparent.png",
+    "version": "1.0.0",
+    "targetClientVersion": "10.9.0",
+    "type": "web-client",
+    "changelog": "Initial release with intelligent search grouping and metadata organization",
+    "sourceUrl": "https://github.com/jellyfin/jellyfin-web-enhanced-search/releases/download/v1.0.0/enhanced-search.js",
+    "checksum": "",
+    "timestamp": "2025-01-23T00:00:00.000Z",
+    "repositoryName": "Jellyfin Web Enhanced Search",
+    "repositoryUrl": "https://github.com/jellyfin/jellyfin-web-enhanced-search",
+    "features": [
+        "Intelligent title-based grouping",
+        "Metadata-based organization (Genre, Year, Studio)",
+        "Customizable grouping strategies",
+        "Representative item display",
+        "Search result optimization",
+        "Backward compatibility with existing search"
+    ],
+    "dependencies": [
+        "@tanstack/react-query",
+        "@mui/material",
+        "react"
+    ],
+    "webClientConfig": {
+        "entryPoint": "enhanced-search.js",
+        "styles": "enhanced-search.css",
+        "loadOrder": 100,
+        "routes": [
+            {
+                "path": "/search",
+                "component": "EnhancedSearchPage",
+                "replace": true
+            }
+        ],
+        "hooks": [
+            "useGroupedSearch",
+            "useMetadataGroupedSearch", 
+            "useRepresentativeSearch"
+        ],
+        "components": [
+            "SearchGroupingControls",
+            "GroupedSearchResults"
+        ]
+    },
+    "configuration": {
+        "defaultGroupingStrategy": "moderate",
+        "enableMetadataGrouping": false,
+        "minGroupSize": 2,
+        "maxGroupSize": 15,
+        "showUngroupedItems": true,
+        "useRepresentatives": false
+    },
+    "permissions": [
+        "jellyfin:search",
+        "jellyfin:metadata:read"
+    ]
+}

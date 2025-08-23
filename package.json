@@ -1,0 +1,109 @@
+{
+  "name": "@jellyfin/enhanced-search-plugin",
+  "version": "1.0.0",
+  "description": "Enhanced search functionality with intelligent grouping and metadata organization for Jellyfin Web",
+  "main": "dist/enhanced-search.js",
+  "module": "dist/enhanced-search.esm.js",
+  "types": "dist/types/index.d.ts",
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "jellyfin",
+    "search",
+    "plugin",
+    "grouping",
+    "metadata",
+    "media-server",
+    "react"
+  ],
+  "author": "Jellyfin Web Community",
+  "license": "GPL-3.0",
+  "homepage": "https://github.com/jellyfin/jellyfin-web-enhanced-search",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jellyfin/jellyfin-web-enhanced-search.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jellyfin/jellyfin-web-enhanced-search/issues"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "@tanstack/react-query": "^4.0.0 || ^5.0.0",
+    "@mui/material": "^5.0.0",
+    "@mui/icons-material": "^5.0.0",
+    "@jellyfin/sdk": "^0.8.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.22.0",
+    "@babel/preset-env": "^7.22.0",
+    "@babel/preset-react": "^7.22.0",
+    "@babel/preset-typescript": "^7.22.0",
+    "@babel/plugin-proposal-class-properties": "^7.18.0",
+    "@babel/plugin-transform-runtime": "^7.22.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "babel-loader": "^9.1.0",
+    "copy-webpack-plugin": "^11.0.0",
+    "css-loader": "^6.8.0",
+    "css-minimizer-webpack-plugin": "^5.0.0",
+    "mini-css-extract-plugin": "^2.7.0",
+    "sass": "^1.63.0",
+    "sass-loader": "^13.3.0",
+    "style-loader": "^3.3.0",
+    "terser-webpack-plugin": "^5.3.0",
+    "typescript": "^5.1.0",
+    "webpack": "^5.88.0",
+    "webpack-cli": "^5.1.0",
+    "webpack-dev-server": "^4.15.0"
+  },
+  "scripts": {
+    "build": "webpack --mode production --config webpack.plugin.config.js",
+    "build:dev": "webpack --mode development --config webpack.plugin.config.js",
+    "build:watch": "webpack --mode development --config webpack.plugin.config.js --watch",
+    "dev": "webpack serve --mode development --config webpack.plugin.config.js",
+    "clean": "rm -rf dist/",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint src/ --ext .ts,.tsx",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "package": "npm run clean && npm run build && npm pack",
+    "prepublishOnly": "npm run clean && npm run build"
+  },
+  "browserslist": [
+    "last 2 versions",
+    "iOS > 10",
+    "Chrome >= 27",
+    "Firefox >= 60",
+    "Safari >= 12",
+    "Edge >= 18"
+  ],
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "jellyfinPlugin": {
+    "id": "enhanced-search",
+    "targetClientVersion": "10.9.0",
+    "type": "web-client",
+    "category": "Search & Discovery",
+    "features": [
+      "intelligent-grouping",
+      "metadata-organization", 
+      "title-matching",
+      "representative-display",
+      "search-optimization"
+    ],
+    "permissions": [
+      "jellyfin:search",
+      "jellyfin:metadata:read"
+    ]
+  }
+}

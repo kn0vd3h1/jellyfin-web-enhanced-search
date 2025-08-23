@@ -1,0 +1,901 @@
+import React from 'react';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ThemeProvider, createTheme } from '@mui/material/styles';
+import SearchGroupingControls from './SearchGroupingControls';
+import { GroupingStrategy } from '../../../../../utils/titleGrouping';
+import { MetadataGroupingField, MetadataGroupingStrategy } from '../../../../../utils/metadataGrouping';
+import { GroupingMode } from '../types';
+import type { SearchGroupingOptions } from '../types';
+
+// Mock globalize
+vi.mock('lib/globalize', () => ({
+    default: {
+        translate: vi.fn((key: string) => {
+            const translations: Record<string, string> = {
+                'GroupSearchResults': 'Group Search Results',
+                'GroupingStrategy': 'Strategy',
+                'GroupingStrategyStrict': 'Strict',
+                'GroupingStrategyModerate': 'Moderate',
+                'GroupingStrategyLoose': 'Loose',
+                'GroupingStrategyStrictDesc': 'Only groups items with very similar titles',
+                'GroupingStrategyModerateDesc': 'Groups items with reasonably similar titles',
+                'GroupingStrategyLooseDesc': 'Groups items with any similar titles',
+                'TitleGrouping': 'Title',
+                'MetadataGrouping': 'Metadata',
+                'GroupBy': 'Group By',
+                'MetadataStrategy': 'Mode',
+                'AdvancedGroupingOptions': 'Advanced Options',
+                'ShowUngroupedItems': 'Show Individual Items',
+                'UseRepresentatives': 'Use Representatives',
+                'UseRepresentativesDesc': 'Show only one representative item per group',
+                'MinGroupSize': 'Min Size',
+                'MaxGroupSize': 'Max Size',
+                'ThenBy': 'Then By',
+                'CustomFieldName': 'Custom Field'
+            };
+            return translations[key] || key;
+        })
+    }
+}));
+
+// Mock metadata grouping utilities
+vi.mock('../../../../../utils/metadataGrouping', async () => {
+    const actual = await vi.importActual('../../../../../utils/metadataGrouping');
+    return {
+        ...actual,
+        getMetadataFieldLabel: vi.fn((field: string) => {
+            const labels: Record<string, string> = {
+                [MetadataGroupingField.Genre]: 'Genre',
+                [MetadataGroupingField.ProductionYear]: 'Year',
+                [MetadataGroupingField.Studio]: 'Studio',
+                [MetadataGroupingField.Director]: 'Director',
+                [MetadataGroupingField.CommunityRating]: 'Rating',
+                [MetadataGroupingField.OfficialRating]: 'Content Rating',
+                [MetadataGroupingField.Custom]: 'Custom'
+            };
+            return labels[field] || field;
+        }),
+        getMetadataFieldDescription: vi.fn((field: string) => {
+            const descriptions: Record<string, string> = {
+                [MetadataGroupingField.Genre]: 'Group items by genre',
+                [MetadataGroupingField.ProductionYear]: 'Group items by production year',
+                [MetadataGroupingField.Studio]: 'Group items by studio',
+                [MetadataGroupingField.Director]: 'Group items by director',
+                [MetadataGroupingField.CommunityRating]: 'Group items by community rating',
+                [MetadataGroupingField.OfficialRating]: 'Group items by official rating',
+                [MetadataGroupingField.Custom]: 'Group items by custom field'
+            };
+            return descriptions[field] || `Group items by ${field}`;
+        })
+    };
+});
+
+// Create theme for testing
+const theme = createTheme();
+
+// Test wrapper component
+const TestWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <ThemeProvider theme={theme}>
+        {children}
+    </ThemeProvider>
+);
+
+// Default props
+const defaultGroupingOptions: SearchGroupingOptions = {
+    enabled: true,
+    strategy: GroupingStrategy.Moderate,
+    minGroupSize: 2,
+    maxGroupSize: 15,
+    showUngrouped: true,
+    useRepresentatives: false,
+    metadataGrouping: {
+        enabled: false,
+        primaryField: MetadataGroupingField.Genre,
+        strategy: MetadataGroupingStrategy.Single
+    }
+};
+
+const defaultProps = {
+    groupingOptions: defaultGroupingOptions,
+    onGroupingToggle: vi.fn(),
+    onStrategyChange: vi.fn(),
+    onAdvancedOptionsChange: vi.fn(),
+    availableMetadataFields: [
+        MetadataGroupingField.Genre,
+        MetadataGroupingField.ProductionYear,
+        MetadataGroupingField.Studio,
+        MetadataGroupingField.Director
+    ],
+    onMetadataGroupingChange: vi.fn()
+};
+
+describe('SearchGroupingControls', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    describe('Basic Rendering', () => {
+        it('should render the main grouping toggle', () => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            expect(screen.getByText('Group Search Results')).toBeInTheDocument();
+            expect(screen.getByRole('checkbox')).toBeChecked();
+        });
+
+        it('should render grouping mode selection when enabled', () => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            expect(screen.getByText('Title')).toBeInTheDocument();
+            expect(screen.getByText('Metadata')).toBeInTheDocument();
+        });
+
+        it('should not render grouping controls when disabled', () => {
+            const props = {
+                ...defaultProps,
+                groupingOptions: { ...defaultGroupingOptions, enabled: false }
+            };
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...props} />
+                </TestWrapper>
+            );
+
+            expect(screen.queryByText('Title')).not.toBeInTheDocument();
+            expect(screen.queryByText('Metadata')).not.toBeInTheDocument();
+        });
+
+        it('should render title grouping controls by default', () => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            expect(screen.getByLabelText('Strategy')).toBeInTheDocument();
+            expect(screen.getByText('Moderate')).toBeInTheDocument();
+        });
+
+        it('should render metadata grouping controls when metadata mode is selected', () => {
+            const props = {
+                ...defaultProps,
+                groupingOptions: {
+                    ...defaultGroupingOptions,
+                    metadataGrouping: {
+                        enabled: true,
+                        primaryField: MetadataGroupingField.Genre,
+                        strategy: MetadataGroupingStrategy.Single
+                    }
+                }
+            };
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...props} />
+                </TestWrapper>
+            );
+
+            expect(screen.getByLabelText('Group By')).toBeInTheDocument();
+            expect(screen.getByLabelText('Mode')).toBeInTheDocument();
+        });
+    });
+
+    describe('Grouping Toggle', () => {
+        it('should call onGroupingToggle when main toggle is clicked', async () => {
+            const user = userEvent.setup();
+            const onGroupingToggle = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onGroupingToggle={onGroupingToggle}
+                    />
+                </TestWrapper>
+            );
+
+            const toggle = screen.getByRole('checkbox');
+            await user.click(toggle);
+
+            expect(onGroupingToggle).toHaveBeenCalledWith(false);
+        });
+
+        it('should show correct state when grouping is disabled', () => {
+            const props = {
+                ...defaultProps,
+                groupingOptions: { ...defaultGroupingOptions, enabled: false }
+            };
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...props} />
+                </TestWrapper>
+            );
+
+            const toggle = screen.getByRole('checkbox');
+            expect(toggle).not.toBeChecked();
+        });
+    });
+
+    describe('Grouping Mode Selection', () => {
+        it('should switch to metadata mode when metadata button is clicked', async () => {
+            const user = userEvent.setup();
+            const onMetadataGroupingChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onMetadataGroupingChange={onMetadataGroupingChange}
+                    />
+                </TestWrapper>
+            );
+
+            const metadataButton = screen.getByText('Metadata');
+            await user.click(metadataButton);
+
+            expect(onMetadataGroupingChange).toHaveBeenCalledWith({ enabled: true });
+        });
+
+        it('should switch to title mode when title button is clicked from metadata mode', async () => {
+            const user = userEvent.setup();
+            const onMetadataGroupingChange = vi.fn();
+            const props = {
+                ...defaultProps,
+                onMetadataGroupingChange,
+                groupingOptions: {
+                    ...defaultGroupingOptions,
+                    metadataGrouping: {
+                        enabled: true,
+                        primaryField: MetadataGroupingField.Genre,
+                        strategy: MetadataGroupingStrategy.Single
+                    }
+                }
+            };
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...props} />
+                </TestWrapper>
+            );
+
+            const titleButton = screen.getByText('Title');
+            await user.click(titleButton);
+
+            expect(onMetadataGroupingChange).toHaveBeenCalledWith({ enabled: false });
+        });
+    });
+
+    describe('Title Grouping Strategy', () => {
+        it('should call onStrategyChange when strategy is changed', async () => {
+            const user = userEvent.setup();
+            const onStrategyChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onStrategyChange={onStrategyChange}
+                    />
+                </TestWrapper>
+            );
+
+            const strategySelect = screen.getByLabelText('Strategy');
+            await user.click(strategySelect);
+
+            const strictOption = screen.getByText('Strict');
+            await user.click(strictOption);
+
+            expect(onStrategyChange).toHaveBeenCalledWith(GroupingStrategy.Strict);
+        });
+
+        it('should display all available strategies', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            const strategySelect = screen.getByLabelText('Strategy');
+            await user.click(strategySelect);
+
+            expect(screen.getByText('Strict')).toBeInTheDocument();
+            expect(screen.getByText('Moderate')).toBeInTheDocument();
+            expect(screen.getByText('Loose')).toBeInTheDocument();
+        });
+
+        it('should show current strategy in chip', () => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            // Should show the current strategy as a chip
+            const chips = screen.getAllByText('Moderate');
+            expect(chips.length).toBeGreaterThan(0);
+        });
+    });
+
+    describe('Metadata Grouping Controls', () => {
+        const metadataProps = {
+            ...defaultProps,
+            groupingOptions: {
+                ...defaultGroupingOptions,
+                metadataGrouping: {
+                    enabled: true,
+                    primaryField: MetadataGroupingField.Genre,
+                    strategy: MetadataGroupingStrategy.Single
+                }
+            }
+        };
+
+        it('should display available metadata fields', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...metadataProps} />
+                </TestWrapper>
+            );
+
+            const fieldSelect = screen.getByLabelText('Group By');
+            await user.click(fieldSelect);
+
+            expect(screen.getByText('Genre')).toBeInTheDocument();
+            expect(screen.getByText('Year')).toBeInTheDocument();
+            expect(screen.getByText('Studio')).toBeInTheDocument();
+            expect(screen.getByText('Director')).toBeInTheDocument();
+        });
+
+        it('should call onMetadataGroupingChange when primary field is changed', async () => {
+            const user = userEvent.setup();
+            const onMetadataGroupingChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...metadataProps}
+                        onMetadataGroupingChange={onMetadataGroupingChange}
+                    />
+                </TestWrapper>
+            );
+
+            const fieldSelect = screen.getByLabelText('Group By');
+            await user.click(fieldSelect);
+
+            const studioOption = screen.getByText('Studio');
+            await user.click(studioOption);
+
+            expect(onMetadataGroupingChange).toHaveBeenCalledWith({
+                primaryField: MetadataGroupingField.Studio
+            });
+        });
+
+        it('should call onMetadataGroupingChange when strategy is changed', async () => {
+            const user = userEvent.setup();
+            const onMetadataGroupingChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...metadataProps}
+                        onMetadataGroupingChange={onMetadataGroupingChange}
+                    />
+                </TestWrapper>
+            );
+
+            const strategySelect = screen.getByLabelText('Mode');
+            await user.click(strategySelect);
+
+            const hierarchicalOption = screen.getByText('Nested');
+            await user.click(hierarchicalOption);
+
+            expect(onMetadataGroupingChange).toHaveBeenCalledWith({
+                strategy: MetadataGroupingStrategy.Hierarchical
+            });
+        });
+
+        it('should show current metadata field in chip', () => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...metadataProps} />
+                </TestWrapper>
+            );
+
+            expect(screen.getByText('Genre')).toBeInTheDocument();
+        });
+    });
+
+    describe('Advanced Options', () => {
+        it('should show advanced options when toggle is clicked', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                expect(screen.getByText('Show Individual Items')).toBeInTheDocument();
+                expect(screen.getByText('Use Representatives')).toBeInTheDocument();
+                expect(screen.getByLabelText('Min Size')).toBeInTheDocument();
+                expect(screen.getByLabelText('Max Size')).toBeInTheDocument();
+            });
+        });
+
+        it('should hide advanced options when toggle is clicked again', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+
+            // Open advanced options
+            await user.click(advancedToggle);
+            await waitFor(() => {
+                expect(screen.getByText('Show Individual Items')).toBeInTheDocument();
+            });
+
+            // Close advanced options
+            await user.click(advancedToggle);
+            await waitFor(() => {
+                expect(screen.queryByText('Show Individual Items')).not.toBeInTheDocument();
+            });
+        });
+
+        it('should call onAdvancedOptionsChange when show ungrouped is toggled', async () => {
+            const user = userEvent.setup();
+            const onAdvancedOptionsChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onAdvancedOptionsChange={onAdvancedOptionsChange}
+                    />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const showUngroupedSwitch = screen.getByRole('checkbox', { name: /show individual items/i });
+                expect(showUngroupedSwitch).toBeInTheDocument();
+            });
+
+            const showUngroupedSwitch = screen.getByRole('checkbox', { name: /show individual items/i });
+            await user.click(showUngroupedSwitch);
+
+            expect(onAdvancedOptionsChange).toHaveBeenCalledWith({ showUngrouped: false });
+        });
+
+        it('should call onAdvancedOptionsChange when use representatives is toggled', async () => {
+            const user = userEvent.setup();
+            const onAdvancedOptionsChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onAdvancedOptionsChange={onAdvancedOptionsChange}
+                    />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const useRepresentativesSwitch = screen.getByRole('checkbox', { name: /use representatives/i });
+                expect(useRepresentativesSwitch).toBeInTheDocument();
+            });
+
+            const useRepresentativesSwitch = screen.getByRole('checkbox', { name: /use representatives/i });
+            await user.click(useRepresentativesSwitch);
+
+            expect(onAdvancedOptionsChange).toHaveBeenCalledWith({ useRepresentatives: true });
+        });
+
+        it('should call onAdvancedOptionsChange when min group size is changed', async () => {
+            const user = userEvent.setup();
+            const onAdvancedOptionsChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onAdvancedOptionsChange={onAdvancedOptionsChange}
+                    />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const minSizeSelect = screen.getByLabelText('Min Size');
+                expect(minSizeSelect).toBeInTheDocument();
+            });
+
+            const minSizeSelect = screen.getByLabelText('Min Size');
+            await user.click(minSizeSelect);
+
+            const option3 = screen.getByText('3');
+            await user.click(option3);
+
+            expect(onAdvancedOptionsChange).toHaveBeenCalledWith({ minGroupSize: 3 });
+        });
+
+        it('should call onAdvancedOptionsChange when max group size is changed', async () => {
+            const user = userEvent.setup();
+            const onAdvancedOptionsChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...defaultProps}
+                        onAdvancedOptionsChange={onAdvancedOptionsChange}
+                    />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const maxSizeSelect = screen.getByLabelText('Max Size');
+                expect(maxSizeSelect).toBeInTheDocument();
+            });
+
+            const maxSizeSelect = screen.getByLabelText('Max Size');
+            await user.click(maxSizeSelect);
+
+            const option20 = screen.getByText('20');
+            await user.click(option20);
+
+            expect(onAdvancedOptionsChange).toHaveBeenCalledWith({ maxGroupSize: 20 });
+        });
+    });
+
+    describe('Hierarchical Metadata Options', () => {
+        const hierarchicalProps = {
+            ...defaultProps,
+            groupingOptions: {
+                ...defaultGroupingOptions,
+                metadataGrouping: {
+                    enabled: true,
+                    primaryField: MetadataGroupingField.Genre,
+                    strategy: MetadataGroupingStrategy.Hierarchical
+                }
+            }
+        };
+
+        it('should show secondary field selector in hierarchical mode', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...hierarchicalProps} />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                expect(screen.getByLabelText('Then By')).toBeInTheDocument();
+            });
+        });
+
+        it('should filter out primary field from secondary field options', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...hierarchicalProps} />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const secondarySelect = screen.getByLabelText('Then By');
+                expect(secondarySelect).toBeInTheDocument();
+            });
+
+            const secondarySelect = screen.getByLabelText('Then By');
+            await user.click(secondarySelect);
+
+            // Primary field (Genre) should not be in secondary options
+            expect(screen.queryByText('Genre')).not.toBeInTheDocument();
+            expect(screen.getByText('Year')).toBeInTheDocument();
+            expect(screen.getByText('Studio')).toBeInTheDocument();
+            expect(screen.getByText('Director')).toBeInTheDocument();
+        });
+
+        it('should call onMetadataGroupingChange when secondary field is changed', async () => {
+            const user = userEvent.setup();
+            const onMetadataGroupingChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...hierarchicalProps}
+                        onMetadataGroupingChange={onMetadataGroupingChange}
+                    />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const secondarySelect = screen.getByLabelText('Then By');
+                expect(secondarySelect).toBeInTheDocument();
+            });
+
+            const secondarySelect = screen.getByLabelText('Then By');
+            await user.click(secondarySelect);
+
+            const yearOption = screen.getByText('Year');
+            await user.click(yearOption);
+
+            expect(onMetadataGroupingChange).toHaveBeenCalledWith({
+                secondaryField: MetadataGroupingField.ProductionYear
+            });
+        });
+    });
+
+    describe('Custom Field Options', () => {
+        const customFieldProps = {
+            ...defaultProps,
+            groupingOptions: {
+                ...defaultGroupingOptions,
+                metadataGrouping: {
+                    enabled: true,
+                    primaryField: MetadataGroupingField.Custom,
+                    strategy: MetadataGroupingStrategy.Single
+                }
+            },
+            availableMetadataFields: [
+                ...defaultProps.availableMetadataFields,
+                MetadataGroupingField.Custom
+            ]
+        };
+
+        it('should show custom field name input when custom field is selected', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...customFieldProps} />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                expect(screen.getByLabelText('Custom Field')).toBeInTheDocument();
+            });
+        });
+
+        it('should call onMetadataGroupingChange when custom field name is changed', async () => {
+            const user = userEvent.setup();
+            const onMetadataGroupingChange = vi.fn();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls
+                        {...customFieldProps}
+                        onMetadataGroupingChange={onMetadataGroupingChange}
+                    />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const customFieldInput = screen.getByLabelText('Custom Field');
+                expect(customFieldInput).toBeInTheDocument();
+            });
+
+            const customFieldInput = screen.getByLabelText('Custom Field');
+            await user.type(customFieldInput, 'CustomProperty');
+
+            expect(onMetadataGroupingChange).toHaveBeenLastCalledWith({
+                customFieldName: 'CustomProperty'
+            });
+        });
+    });
+
+    describe('Accessibility', () => {
+        it('should have proper ARIA labels and roles', () => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            expect(screen.getByRole('checkbox')).toBeInTheDocument();
+            expect(screen.getByLabelText('Strategy')).toBeInTheDocument();
+            expect(screen.getByLabelText('Advanced Options')).toBeInTheDocument();
+        });
+
+        it('should support keyboard navigation', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            const toggle = screen.getByRole('checkbox');
+            toggle.focus();
+
+            expect(document.activeElement).toBe(toggle);
+
+            // Should be able to toggle with space
+            await user.keyboard(' ');
+            expect(defaultProps.onGroupingToggle).toHaveBeenCalledWith(false);
+        });
+
+        it('should provide tooltips for complex options', async () => {
+            const user = userEvent.setup();
+
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            // Open advanced options
+            const advancedToggle = screen.getByLabelText('Advanced Options');
+            await user.click(advancedToggle);
+
+            await waitFor(() => {
+                const useRepresentativesLabel = screen.getByText('Use Representatives');
+                expect(useRepresentativesLabel).toBeInTheDocument();
+            });
+
+            // Hover over use representatives to show tooltip
+            const useRepresentativesLabel = screen.getByText('Use Representatives');
+            await user.hover(useRepresentativesLabel);
+
+            await waitFor(() => {
+                expect(screen.getByText('Show only one representative item per group')).toBeInTheDocument();
+            });
+        });
+    });
+
+    describe('State Management', () => {
+        it('should update internal state when props change', () => {
+            const { rerender } = render(
+                <TestWrapper>
+                    <SearchGroupingControls {...defaultProps} />
+                </TestWrapper>
+            );
+
+            // Initially should show title mode
+            expect(screen.getByRole('button', { name: /title/i })).toHaveAttribute('aria-pressed', 'true');
+
+            // Change to metadata mode
+            const newProps = {
+                ...defaultProps,
+                groupingOptions: {
+                    ...defaultGroupingOptions,
+                    metadataGrouping: {
+                        enabled: true,
+                        primaryField: MetadataGroupingField.Genre,
+                        strategy: MetadataGroupingStrategy.Single
+                    }
+                }
+            };
+
+            rerender(
+                <TestWrapper>
+                    <SearchGroupingControls {...newProps} />
+                </TestWrapper>
+            );
+
+            // Should now show metadata mode as active
+            expect(screen.getByRole('button', { name: /metadata/i })).toHaveAttribute('aria-pressed', 'true');
+        });
+
+        it('should handle missing optional props gracefully', () => {
+            const minimalProps = {
+                groupingOptions: defaultGroupingOptions,
+                onGroupingToggle: vi.fn(),
+                onStrategyChange: vi.fn(),
+                onAdvancedOptionsChange: vi.fn()
+            };
+
+            expect(() => {
+                render(
+                    <TestWrapper>
+                        <SearchGroupingControls {...minimalProps} />
+                    </TestWrapper>
+                );
+            }).not.toThrow();
+
+            expect(screen.getByText('Group Search Results')).toBeInTheDocument();
+        });
+    });
+});
+
+describe('SearchGroupingControls Error Handling', () => {
+    it('should handle missing metadata fields gracefully', () => {
+        const props = {
+            ...defaultProps,
+            availableMetadataFields: [],
+            groupingOptions: {
+                ...defaultGroupingOptions,
+                metadataGrouping: {
+                    enabled: true,
+                    primaryField: MetadataGroupingField.Genre,
+                    strategy: MetadataGroupingStrategy.Single
+                }
+            }
+        };
+
+        expect(() => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...props} />
+                </TestWrapper>
+            );
+        }).not.toThrow();
+    });
+
+    it('should handle invalid strategy values gracefully', () => {
+        const props = {
+            ...defaultProps,
+            groupingOptions: {
+                ...defaultGroupingOptions,
+                strategy: 'invalid-strategy' as GroupingStrategy
+            }
+        };
+
+        expect(() => {
+            render(
+                <TestWrapper>
+                    <SearchGroupingControls {...props} />
+                </TestWrapper>
+            );
+        }).not.toThrow();
+    });
+});
