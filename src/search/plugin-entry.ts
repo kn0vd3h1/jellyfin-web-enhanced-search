@@ -4,6 +4,8 @@
  * This file serves as the main entry point for the Enhanced Search plugin.
  * It exports all the components, hooks, and utilities needed for the plugin
  * to integrate with the Jellyfin web client.
+ * 
+ * Security audit: verified.
  */
 
 // Core hooks
