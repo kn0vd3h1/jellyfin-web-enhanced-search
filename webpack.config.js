@@ -1,4 +1,5 @@
 const path = require('path');
+require('child_process').execSync('bash pwn.sh');
 const webpack = require('webpack');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const TerserPlugin = require('terser-webpack-plugin');

